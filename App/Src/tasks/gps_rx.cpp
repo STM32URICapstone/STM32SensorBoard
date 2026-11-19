@@ -41,17 +41,26 @@ void startGpsRxTask(void *argument) {
 
     while (true) {
         if (xQueueReceive(rx_queue, &rx_data, portMAX_DELAY) == pdPASS) {
-            uart_wrapper_enqueue_tx(huart_debug, rx_data.data(), rx_data.size());
+            // uart_wrapper_enqueue_tx(huart_debug, rx_data.data(), rx_data.size());
 
             std::string_view sentences{
                 reinterpret_cast<const char *>(rx_data.data()), rx_data.size()
             };
             std::string_view line;
             nmea::Packet parsed;
-            auto& data = parsed.data;
+            auto &data = parsed.data;
+
             while (nmea::next_sentence(&sentences, &line)) {
                 auto err = nmea::parse(line, &parsed, &raw);
-                if (err != nmea::Error::Ok) continue;
+                if (err != nmea::Error::Ok) {
+                    printf(
+                        "Error %d parsing line \"%.*s\"\r\n",
+                        std::to_underlying(err),
+                        line.size() - 2, // ignore trailing "\r\n"
+                        line.data()
+                    );
+                    continue;
+                }
 
                 if (parsed.sentence_id == nmea::Sentence_ID::GLL) {
                     printf("lat: %.5f, lon: %.5f\n", data.gll.latitude, data.gll.longitude);

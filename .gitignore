@@ -62,6 +62,7 @@ dkms.conf
 .clangd
 .mxproject
 .settings
+.vscode/c_cpp_properties.json
 .vscode/settings.json
 build
 cmake
