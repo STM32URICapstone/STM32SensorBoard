@@ -14,7 +14,7 @@ struct [[gnu::packed]] GPSData {
 
     float latitude;
     float longitude;
-    float timestamp;
+    float timestamp_s;
 };
 
 struct [[gnu::packed]] IMUData {

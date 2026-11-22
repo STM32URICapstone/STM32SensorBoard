@@ -18,7 +18,7 @@ constexpr uint32_t IMU_PRINT_PERIOD_MS = 100;     // print attitude at 10 Hz
 constexpr int IMU_MAX_PACKETS_PER_POLL = 8;       // bound the drain loop so we always yield
 // constexpr uint32_t IMU_TASK_STACK_WORDS = 1024;   // 4 KB: printf with floats is stack-hungry
 
-constexpr int serialized_buffer_size = JetsonSerializer<IMUData>::buffer_size;
+constexpr size_t serialized_buffer_size = serializer::FRAME_SIZE + sizeof(IMUData);
 static uint8_t serialized[serialized_buffer_size];
 static IMUData data;
 
@@ -69,7 +69,10 @@ void startImuRxTask(void *argument) {
 }
 
 void startImuTxTask(void *argument) {
-    JetsonSerializer<IMUData> serializer;
+    serializer::JetsonMessageSerializer serializer {
+        .sensor_id = IMU,
+        .data_size = sizeof(IMUData)
+    };
 
     auto last_print_ms = xTaskGetTickCount() * (1000 / configTICK_RATE_HZ);
     auto data_copy = data;
@@ -78,7 +81,7 @@ void startImuTxTask(void *argument) {
         data_copy = data;
         taskEXIT_CRITICAL();
 
-        serializer.serialize(data_copy, {serialized, serialized_buffer_size});
+        serializer.serialize(&data_copy, {serialized, serialized_buffer_size});
         uart_wrapper_enqueue_tx(&huart5, serialized, serialized_buffer_size);
 
         auto now = xTaskGetTickCount() * (1000 / configTICK_RATE_HZ);
