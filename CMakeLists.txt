@@ -48,6 +48,7 @@ file(GLOB_RECURSE app_sources CONFIGURE_DEPENDS "App/Src/*.cpp")
 file(GLOB_RECURSE task_sources CONFIGURE_DEPENDS "App/Src/tasks/*.cpp")
 file(GLOB_RECURSE gps_sources CONFIGURE_DEPENDS "Drivers/GPS/Src/*.cpp")
 file(GLOB_RECURSE rtc_sources CONFIGURE_DEPENDS "Drivers/RTC/Src/*.cpp")
+file(GLOB_RECURSE crc_sources CONFIGURE_DEPENDS "Drivers/CRC/Src/*.cpp")
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
@@ -59,6 +60,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${task_sources}
     ${gps_sources}
     ${rtc_sources}
+    ${crc_sources}
 )
 
 # Add include paths
@@ -68,6 +70,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     Drivers/IMU/Inc
     Drivers/GPS/Inc
     Drivers/RTC/Inc
+    Drivers/CRC/Inc
 )
 
 # Add project symbols (macros)

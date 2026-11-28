@@ -9,6 +9,7 @@
 #include "tasks/imu.h"
 #include "tasks/jetson_tx.h"
 #include "uart_wrapper.h"
+#include "crc_wrapper.h"
 
 extern UART_HandleTypeDef huart4; // debug
 extern UART_HandleTypeDef huart5; // jetson
@@ -24,6 +25,8 @@ void AppSetup() {
     xTaskCreate(
         startJetsonTxTask, "jetson uart transmitting", 128, NULL, tskIDLE_PRIORITY + 2, NULL
     );
+
+    crc::init();
 
     // setupImuRxTask();
     // xTaskCreate(startImuRxTask, "imu sensor rx task", 128, NULL, tskIDLE_PRIORITY + 2, NULL);
