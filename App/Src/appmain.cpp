@@ -16,10 +16,10 @@ extern UART_HandleTypeDef huart5; // jetson
 extern UART_HandleTypeDef huart7; // gps
 void AppSetup() {  
     setupGpsRxTask();
-    xTaskCreate(startGpsRxTask, "gps uart passthrough", 128, NULL, tskIDLE_PRIORITY + 1, NULL);
+    xTaskCreate(startGpsRxTask, "gps uart passthrough", 512, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     setupDebugPrintTask();
-    xTaskCreate(startDebugPrintTask, "debug print", 128, NULL, tskIDLE_PRIORITY + 1, NULL);
+    xTaskCreate(startDebugPrintTask, "debug print", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     setupJetsonTxTask();
     xTaskCreate(

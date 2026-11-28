@@ -10,6 +10,12 @@ namespace nmea {
     constexpr size_t MIN_SENTENCE_LENGTH = 12; // minimum sentence: $TTSSS,*hh<CR><LF>
     constexpr size_t MAX_SENTENCE_FIELDS = 24; // theoretical maximum: (82 - 12) / 2 + 1 = 36
 
+    struct Time {
+        uint8_t hours;
+        uint8_t minutes;
+        float seconds;
+    };
+
     struct Sentence_Raw {
         Talker_ID talker_id;
         Sentence_ID sentence_id;
@@ -23,11 +29,17 @@ namespace nmea {
         float latitude;
         float longitude;
 
-        struct {
-            uint8_t hours;
-            uint8_t minutes;
-            float seconds;
-        } time;
+        Time time;
+    };
+
+    struct ZDA {
+        Time utc_time;
+        uint8_t month;
+        uint8_t day;
+        uint16_t year;
+        
+        int utc_offset_hours;
+        int utc_offset_minutes;
     };
 
     struct Packet {
@@ -35,6 +47,7 @@ namespace nmea {
         Sentence_ID sentence_id;
         union Data {
             GLL gll;
+            ZDA zda;
         } data{};
     };
 }

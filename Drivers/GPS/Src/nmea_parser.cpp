@@ -214,6 +214,9 @@ namespace nmea {
         switch (sentence_raw->sentence_id) {
             case Sentence_ID::GLL:
                 return parse_gll(sentence_raw, &data.gll);
+            
+            case Sentence_ID::ZDA:
+                return parse_zda(sentence_raw, &data.zda);
 
             default:
                 return Error::Unsupported_Sentence;
