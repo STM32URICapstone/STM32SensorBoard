@@ -20,6 +20,7 @@ typedef struct {
     float quat_z;
 } bno055data;
 
+HAL_StatusTypeDef bno055_probe(void);
 HAL_StatusTypeDef bno055_init(void);
 HAL_StatusTypeDef bno055_read(bno055data *out);
 

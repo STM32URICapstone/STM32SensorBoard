@@ -52,6 +52,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Drivers/UART/Src/uart_wrapper.cpp
     Drivers/IMU/Src/mpu6050.c
     Drivers/IMU/Src/bno055.c
+    Drivers/IMU/Src/imu_bus.c
     App/Src/tasks/debug_print.cpp
     App/Src/tasks/gps_rx.cpp
     App/Src/tasks/jetson_tx.cpp

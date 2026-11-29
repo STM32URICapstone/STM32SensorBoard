@@ -9,6 +9,12 @@ enum SensorID : uint8_t {
     NUM_SENSORS,
 };
 
+enum ImuType : uint32_t {
+    IMU_NONE = 0,
+    IMU_MPU6050,
+    IMU_BNO055,
+};
+
 struct [[gnu::packed]] GPSData {
     constexpr static auto sensor_id = static_cast<uint8_t>(SensorID::GPS);
 
@@ -26,4 +32,5 @@ struct [[gnu::packed]] IMUData {
     float quat_i, quat_j, quat_k, quat_real;
     float mag_x, mag_y, mag_z;
     float yaw, pitch, roll; // orientation angles in degrees (BNO055 fusion)
+    uint32_t imu_type;      // ImuType
 };

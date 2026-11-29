@@ -1,7 +1,8 @@
 #include "tasks/imu.h"
 
-// #include "mpu6050.h"   // MPU6050 disabled
 #include "bno055.h"
+#include "imu_bus.h"
+#include "mpu6050.h"
 
 #include "data_defs.h"
 #include "main.h"
@@ -19,12 +20,21 @@ extern UART_HandleTypeDef huart3; // st-link virtual com
 constexpr uint16_t IMU_REPORT_INTERVAL_US = 2500; // rotation vector every 2.5 ms (400 Hz)
 constexpr uint32_t IMU_PRINT_PERIOD_MS = 100;     // print attitude at 10 Hz
 constexpr int IMU_MAX_PACKETS_PER_POLL = 8;       // bound the drain loop so we always yield
-constexpr uint32_t BNO055_POLL_PERIOD_MS = 10;    // BNO055 fusion output is 100 Hz
-// constexpr uint32_t IMU_TASK_STACK_WORDS = 1024;   // 4 KB: printf with floats is stack-hungry
+constexpr uint32_t IMU_POLL_PERIOD_MS = 10;       // BNO055 fusion output is 100 Hz
+constexpr uint32_t IMU_SEARCH_PERIOD_MS = 500;    // how often to look for a sensor
+constexpr int IMU_MAX_READ_FAILS = 5;             // failed reads in a row before we call it unplugged
+constexpr float GRAVITY = 9.80665f;               // m/s^2 per g
+// constexpr uint32_t IMU_TASK_STACK_WORDS = 1024;   // 4 KB: printf with floats is stack-hungry, program will stall
 
 constexpr int serialized_buffer_size = JetsonSerializer<IMUData>::buffer_size;
 static uint8_t serialized[serialized_buffer_size];
 static IMUData data;
+
+static void publish(const IMUData &value) {
+    taskENTER_CRITICAL();
+    data = value;
+    taskEXIT_CRITICAL();
+}
 
 void setupImuRxTask() {}
 
@@ -35,54 +45,84 @@ void startImuRxTask(void *argument) {
     //     BNO080_Calibration();
     // }
 
-    // while (mpu6050_init() != HAL_OK) {
-    while (bno055_init() != HAL_OK) {
-        printf("imu init failed, retrying in 500 ms\r\n");
+    while (imu_bus_init() != HAL_OK) {
+        printf("imu bus init failed, retrying in 500 ms\r\n");
         vTaskDelay(pdMS_TO_TICKS(500));
     }
 
-    auto data_copy = data;
-    // mpu6050data out;
-    bno055data out;
+    IMUData data_copy{};
+    bno055data bno;
+    mpu6050data mpu;
 
     while (true) {
+        uint32_t type = IMU_NONE;
 
-        // if(mpu6050_read(&out) == HAL_OK){
-        //     data_copy.acc_x = out.accel_g[0];
-        //     data_copy.acc_y = out.accel_g[1];
-        //     data_copy.acc_z = out.accel_g[2];
-        //     data_copy.yaw_vel = out.gyro_dps[0];
-        //     data_copy.pitch_vel = out.gyro_dps[1];
-        //     data_copy.roll_vel = out.gyro_dps[2];
-        //     data_copy.temp_c = out.temp_c;
-        //
-        //     taskENTER_CRITICAL();
-        //     data = data_copy;
-        //     taskEXIT_CRITICAL();
-        // }
-        if(bno055_read(&out) == HAL_OK){
-            data_copy.acc_x = out.accel_ms2[0];
-            data_copy.acc_y = out.accel_ms2[1];
-            data_copy.acc_z = out.accel_ms2[2];
-            data_copy.yaw_vel = out.gyro_dps[0];
-            data_copy.pitch_vel = out.gyro_dps[1];
-            data_copy.roll_vel = out.gyro_dps[2];
-            data_copy.mag_x = out.mag_uT[0];
-            data_copy.mag_y = out.mag_uT[1];
-            data_copy.mag_z = out.mag_uT[2];
-            data_copy.yaw = out.yaw_deg;
-            data_copy.pitch = out.pitch_deg;
-            data_copy.roll = out.roll_deg;
-            data_copy.quat_real = out.quat_w;
-            data_copy.quat_i = out.quat_x;
-            data_copy.quat_j = out.quat_y;
-            data_copy.quat_k = out.quat_z;
-
-            taskENTER_CRITICAL();
-            data = data_copy;
-            taskEXIT_CRITICAL();
+        imu_bus_recover();
+        if (bno055_probe() == HAL_OK && bno055_init() == HAL_OK) {
+            type = IMU_BNO055;
+        } else if (mpu6050_probe() == HAL_OK && mpu6050_init() == HAL_OK) {
+            type = IMU_MPU6050;
         }
-        vTaskDelay(pdMS_TO_TICKS(BNO055_POLL_PERIOD_MS));
+
+        if (type == IMU_NONE) {
+            vTaskDelay(pdMS_TO_TICKS(IMU_SEARCH_PERIOD_MS));
+            continue;
+        }
+
+        printf("%s connected\r\n", type == IMU_BNO055 ? "BNO055" : "MPU6050");
+
+        data_copy = IMUData{};
+        data_copy.imu_type = type;
+        int fails = 0;
+
+        while (fails < IMU_MAX_READ_FAILS) {
+            bool ok = false;
+
+            if (type == IMU_BNO055) {
+                ok = bno055_read(&bno) == HAL_OK;
+                if (ok) {
+                    data_copy.acc_x = bno.accel_ms2[0];
+                    data_copy.acc_y = bno.accel_ms2[1];
+                    data_copy.acc_z = bno.accel_ms2[2];
+                    data_copy.yaw_vel = bno.gyro_dps[0];
+                    data_copy.pitch_vel = bno.gyro_dps[1];
+                    data_copy.roll_vel = bno.gyro_dps[2];
+                    data_copy.mag_x = bno.mag_uT[0];
+                    data_copy.mag_y = bno.mag_uT[1];
+                    data_copy.mag_z = bno.mag_uT[2];
+                    data_copy.yaw = bno.yaw_deg;
+                    data_copy.pitch = bno.pitch_deg;
+                    data_copy.roll = bno.roll_deg;
+                    data_copy.quat_real = bno.quat_w;
+                    data_copy.quat_i = bno.quat_x;
+                    data_copy.quat_j = bno.quat_y;
+                    data_copy.quat_k = bno.quat_z;
+                }
+            } else {
+                ok = mpu6050_read(&mpu) == HAL_OK;
+                if (ok) {
+                    data_copy.acc_x = mpu.accel_g[0] * GRAVITY;
+                    data_copy.acc_y = mpu.accel_g[1] * GRAVITY;
+                    data_copy.acc_z = mpu.accel_g[2] * GRAVITY;
+                    data_copy.yaw_vel = mpu.gyro_dps[0];
+                    data_copy.pitch_vel = mpu.gyro_dps[1];
+                    data_copy.roll_vel = mpu.gyro_dps[2];
+                    data_copy.temp_c = mpu.temp_c;
+                }
+            }
+
+            if (ok) {
+                fails = 0;
+                publish(data_copy);
+            } else {
+                fails++;
+            }
+            vTaskDelay(pdMS_TO_TICKS(IMU_POLL_PERIOD_MS));
+        }
+
+        printf("imu disconnected\r\n");
+        data_copy = IMUData{};
+        publish(data_copy);
     }
 }
 
@@ -102,21 +142,39 @@ void startImuTxTask(void *argument) {
         auto now = xTaskGetTickCount() * (1000 / configTICK_RATE_HZ);
         if (now - last_print_ms >= 100) {
             last_print_ms = now;
-            printf(
-                "acc:   x=%8.3f  y=%8.3f  z=%8.3f\r\n"
-                "euler: yaw=%8.2f  pitch=%8.2f  roll=%8.2f\r\n"
-                "mag:   x=%8.3f  y=%8.3f  z=%8.3f\r\n"
-                "\r\n",
-                data_copy.acc_x,
-                data_copy.acc_y,
-                data_copy.acc_z,
-                data_copy.yaw,
-                data_copy.pitch,
-                data_copy.roll,
-                data_copy.mag_x,
-                data_copy.mag_y,
-                data_copy.mag_z
-            );
+            if (data_copy.imu_type == IMU_BNO055) {
+                printf(
+                    "BNO055\r\n"
+                    "acc:   x=%8.3f  y=%8.3f  z=%8.3f\r\n"
+                    "euler: yaw=%8.2f  pitch=%8.2f  roll=%8.2f\r\n"
+                    "mag:   x=%8.3f  y=%8.3f  z=%8.3f\r\n"
+                    "\r\n",
+                    data_copy.acc_x,
+                    data_copy.acc_y,
+                    data_copy.acc_z,
+                    data_copy.yaw,
+                    data_copy.pitch,
+                    data_copy.roll,
+                    data_copy.mag_x,
+                    data_copy.mag_y,
+                    data_copy.mag_z
+                );
+            } else if (data_copy.imu_type == IMU_MPU6050) {
+                printf(
+                    "MPU6050\r\n"
+                    "acc:   x=%8.3f  y=%8.3f  z=%8.3f\r\n"
+                    "gyro:  x=%8.2f  y=%8.2f  z=%8.2f\r\n"
+                    "temp:  %6.2f\r\n"
+                    "\r\n",
+                    data_copy.acc_x,
+                    data_copy.acc_y,
+                    data_copy.acc_z,
+                    data_copy.yaw_vel,
+                    data_copy.pitch_vel,
+                    data_copy.roll_vel,
+                    data_copy.temp_c
+                );
+            }
         }
 
         vTaskDelay(pdMS_TO_TICKS(10));
