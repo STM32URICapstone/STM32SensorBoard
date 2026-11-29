@@ -103,17 +103,19 @@ void startImuTxTask(void *argument) {
         if (now - last_print_ms >= 100) {
             last_print_ms = now;
             printf(
-                "IMU: acc_x=%.6f acc_y=%.6f acc_z=%.6f mag_x=%.6f mag_y=%.6f mag_z=%.6f temp_c=%.6f yaw=%.2f pitch=%.2f roll=%.2f\r\n",
+                "acc:   x=%8.3f  y=%8.3f  z=%8.3f\r\n"
+                "euler: yaw=%8.2f  pitch=%8.2f  roll=%8.2f\r\n"
+                "mag:   x=%8.3f  y=%8.3f  z=%8.3f\r\n"
+                "\r\n",
                 data_copy.acc_x,
                 data_copy.acc_y,
                 data_copy.acc_z,
-                data_copy.mag_x,
-                data_copy.mag_y,
-                data_copy.mag_z,
-                data_copy.temp_c,
                 data_copy.yaw,
                 data_copy.pitch,
-                data_copy.roll
+                data_copy.roll,
+                data_copy.mag_x,
+                data_copy.mag_y,
+                data_copy.mag_z
             );
         }
 
