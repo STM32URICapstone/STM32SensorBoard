@@ -26,7 +26,7 @@ void AppSetup() {
     );
 
     setupImuRxTask();
-    xTaskCreate(startImuRxTask, "imu sensor rx task", 128, NULL, tskIDLE_PRIORITY + 2, NULL);
+    xTaskCreate(startImuRxTask, "imu sensor rx task", 1024, NULL, tskIDLE_PRIORITY + 2, NULL);
     
     setupImuTxTask();
     xTaskCreate(startImuTxTask, "imu sensor tx task", 1024, NULL, tskIDLE_PRIORITY + 2, NULL);

@@ -9,7 +9,8 @@ extern "C" {
 #endif
 
 // BNO055 IMU tasks (implemented in imu.cpp)
-//  - rx task: initialises the BNO055 over I2C2 and polls accel / mag / quaternion at 100 Hz
+//  - rx task: initialises the BNO055 over I2C2 (NDOF fusion mode) and polls accel / gyro / mag,
+//             euler angles (yaw/pitch/roll) and quaternion
 //  - tx task: serialises the latest IMUData and sends it to the Jetson on UART5
 void setupImuRxTask(void);
 void startImuRxTask(void *argument);

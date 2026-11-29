@@ -41,6 +41,16 @@ class IMUData(cstruct.MemCStruct):
             float pitch_vel;
             float roll_vel;
             float temp_c;
+            float quat_i;
+            float quat_j;
+            float quat_k;
+            float quat_real;
+            float mag_x;      /* uT */
+            float mag_y;
+            float mag_z;
+            float yaw;        /* deg */
+            float pitch;
+            float roll;
         };
     """
 
@@ -76,63 +86,76 @@ acc_x = deque(maxlen=MAX_POINTS)
 acc_y = deque(maxlen=MAX_POINTS)
 acc_z = deque(maxlen=MAX_POINTS)
 
+roll_vel = deque(maxlen=MAX_POINTS)
+pitch_vel = deque(maxlen=MAX_POINTS)
+yaw_vel = deque(maxlen=MAX_POINTS)
+
 roll = deque(maxlen=MAX_POINTS)
 pitch = deque(maxlen=MAX_POINTS)
 yaw = deque(maxlen=MAX_POINTS)
 
-temp_c = deque(maxlen=MAX_POINTS)
-# mag_x = deque(maxlen=MAX_POINTS)
-# mag_y = deque(maxlen=MAX_POINTS)
-# mag_z = deque(maxlen=MAX_POINTS)
+# temp_c = deque(maxlen=MAX_POINTS)  # MPU6050 only (BNO055 driver doesn't read temp)
+mag_x = deque(maxlen=MAX_POINTS)
+mag_y = deque(maxlen=MAX_POINTS)
+mag_z = deque(maxlen=MAX_POINTS)
 
 plt.ion()
-fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(10, 9), sharex=True)
-(roll_line,) = ax1.plot([], [], "r-", label="roll")
-(pitch_line,) = ax1.plot([], [], "g-", label="pitch")
-(yaw_line,) = ax1.plot([], [], "b-", label="yaw")
+fig, (ax0, ax1, ax2, ax3) = plt.subplots(4, 1, figsize=(10, 12), sharex=True)
+
+(roll_line,) = ax0.plot([], [], "r-", label="roll")
+(pitch_line,) = ax0.plot([], [], "g-", label="pitch")
+(yaw_line,) = ax0.plot([], [], "b-", label="yaw")
+
+(roll_vel_line,) = ax1.plot([], [], "r-", label="roll_vel")
+(pitch_vel_line,) = ax1.plot([], [], "g-", label="pitch_vel")
+(yaw_vel_line,) = ax1.plot([], [], "b-", label="yaw_vel")
 
 (acc_x_line,) = ax2.plot([], [], "r-", label="acc_x")
 (acc_y_line,) = ax2.plot([], [], "g-", label="acc_y")
 (acc_z_line,) = ax2.plot([], [], "b-", label="acc_z")
 
-(temp_c_line,) = ax3.plot([], [], "r-", label="temp_c")
+# (temp_c_line,) = ax3.plot([], [], "r-", label="temp_c")
 
-# (mag_x_line,) = ax3.plot([], [], "r-", label="mag_x")
-# (mag_y_line,) = ax3.plot([], [], "g-", label="mag_y")
-# (mag_z_line,) = ax3.plot([], [], "b-", label="mag_z")
+(mag_x_line,) = ax3.plot([], [], "r-", label="mag_x")
+(mag_y_line,) = ax3.plot([], [], "g-", label="mag_y")
+(mag_z_line,) = ax3.plot([], [], "b-", label="mag_z")
+
+# horizontal y-labels, split over two lines so they stay narrow
+YLABEL_KW = dict(rotation=0, ha="right", va="center", labelpad=10)
+
+ax0.set_ylim(-190, 370)  # roll/pitch are -180..180, yaw (heading) is 0..360
+ax0.set_ylabel("orientation\n(deg)", **YLABEL_KW)
+ax0.legend(loc="upper left")
+ax0.grid(True)
 
 ax1.set_ylim(-500, 500)
-ax1.set_ylabel("angular vel. (deg/s)")
+ax1.set_ylabel("angular vel.\n(deg/s)", **YLABEL_KW)
 ax1.legend(loc="upper left")
 ax1.grid(True)
 
-ax2.set_ylim(-3, 3)
-ax2.set_ylabel("acceleration (g)")
+ax2.set_ylim(-20, 20)
+ax2.set_ylabel("acceleration\n(m/s^2)", **YLABEL_KW)
 ax2.legend(loc="upper left")
 ax2.grid(True)
 
-ax3.set_ylim(0, 30)
-ax3.set_ylabel("temperature (C)")
+# ax3.set_ylim(0, 30)
+# ax3.set_ylabel("temperature (C)")
+# ax3.legend(loc="upper left")
+# ax3.grid(True)
+
+ax3.set_ylim(-100, 100)  # Earth's field is ~25-65 uT
+ax3.set_ylabel("magnetic field\n(uT)", **YLABEL_KW)
+ax3.set_xlabel("sample")
 ax3.legend(loc="upper left")
 ax3.grid(True)
 
-# ax3.set_ylim(-100, 100)  # Earth's field is ~25-65 uT
-# ax3.set_ylabel("magnetic field (uT)")
-# ax3.set_xlabel("sample")
-# ax3.legend(loc="upper left")
-# ax3.grid(True)
+# make room on the left for the horizontal labels
+fig.subplots_adjust(left=0.16)
 
 plt.show(block=False)
 
 raw_buffer = bytearray()
 last_render_time = time.time()
-
-# Packet statistics
-last_seq = None
-dropped_packets = 0
-packet_count = 0
-rate_window_start = time.time()
-packet_rate = 0.0
 
 try:
     while plt.fignum_exists(fig.number):
@@ -166,33 +189,27 @@ try:
             packet_data = raw_buffer[:PACKET_SIZE]
             raw_buffer = raw_buffer[PACKET_SIZE:]
 
-            if last_seq is not None:
-                dropped_packets += (header.sequence_num - last_seq - 1) % 256
-            last_seq = header.sequence_num
-            packet_count += 1
-
             imu = IMUData()
             imu.unpack(bytes(packet_data[Header.__size__ : PACKET_SIZE]))
 
             # r, p, y = quat_to_euler(imu.quat_real, imu.quat_i, imu.quat_j, imu.quat_k)
 
-            roll.append(imu.roll_vel)
-            pitch.append(imu.pitch_vel)
-            yaw.append(imu.yaw_vel)
+            roll.append(imu.roll)
+            pitch.append(imu.pitch)
+            yaw.append(imu.yaw)
+            roll_vel.append(imu.roll_vel)
+            pitch_vel.append(imu.pitch_vel)
+            yaw_vel.append(imu.yaw_vel)
             acc_x.append(imu.acc_x)
             acc_y.append(imu.acc_y)
             acc_z.append(imu.acc_z)
-            temp_c.append(imu.temp_c)
-            # mag_x.append(imu.mag_x)
-            # mag_y.append(imu.mag_y)
-            # mag_z.append(imu.mag_z)
+            # temp_c.append(imu.temp_c)
+            mag_x.append(imu.mag_x)
+            mag_y.append(imu.mag_y)
+            mag_z.append(imu.mag_z)
 
         # Rendering throttle: Only update the GUI if enough time has passed
         current_time = time.time()
-        if current_time - rate_window_start >= 1.0:
-            packet_rate = packet_count / (current_time - rate_window_start)
-            packet_count = 0
-            rate_window_start = current_time
 
         if roll and (current_time - last_render_time) >= RENDER_INTERVAL:
             last_render_time = current_time
@@ -202,20 +219,23 @@ try:
             roll_line.set_data(x, list(roll))
             pitch_line.set_data(x, list(pitch))
             yaw_line.set_data(x, list(yaw))
+            roll_vel_line.set_data(x, list(roll_vel))
+            pitch_vel_line.set_data(x, list(pitch_vel))
+            yaw_vel_line.set_data(x, list(yaw_vel))
             acc_x_line.set_data(x, list(acc_x))
             acc_y_line.set_data(x, list(acc_y))
             acc_z_line.set_data(x, list(acc_z))
-            temp_c_line.set_data(x, list(temp_c))
-            # mag_x_line.set_data(x, list(mag_x))
-            # mag_y_line.set_data(x, list(mag_y))
-            # mag_z_line.set_data(x, list(mag_z))
+            # temp_c_line.set_data(x, list(temp_c))
+            mag_x_line.set_data(x, list(mag_x))
+            mag_y_line.set_data(x, list(mag_y))
+            mag_z_line.set_data(x, list(mag_z))
 
             ax3.set_xlim(0, MAX_POINTS)
 
-            # mag_norm = math.sqrt(mag_x[-1] ** 2 + mag_y[-1] ** 2 + mag_z[-1] ** 2)
+            mag_norm = math.sqrt(mag_x[-1] ** 2 + mag_y[-1] ** 2 + mag_z[-1] ** 2)
             fig.suptitle(
-                f"Roll_vel: {roll[-1]:.2f}°   Pitch_vel: {pitch[-1]:.2f}°   Yaw_vel: {yaw[-1]:.2f}°\n"
-                # f"|B|: {mag_norm:.1f} uT   {packet_rate:.0f} pkt/s   dropped: {dropped_packets}"
+                f"Roll: {roll[-1]:.2f}°   Pitch: {pitch[-1]:.2f}°   Yaw: {yaw[-1]:.2f}°\n"
+                f"|B|: {mag_norm:.1f} uT"
             )
 
             # Flush GUI events without blocking the parsing thread
