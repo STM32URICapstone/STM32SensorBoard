@@ -121,6 +121,7 @@ namespace nmea {
         out->utc_time = time;
         out->day = day;
         out->month = month;
+        out->year = year;
         out->utc_offset_hours = offset_hours;
         out->utc_offset_minutes = offset_minutes;
 
