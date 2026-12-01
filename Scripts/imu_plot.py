@@ -29,7 +29,10 @@ class Header(cstruct.MemCStruct):
             uint8_t sensor_id;
             uint8_t sequence_num;
             uint16_t data_length;
-            uint32_t crc;
+            uint32_t timestamp;
+            uint8_t cal_month;  /* 1 - 12 */
+            uint8_t cal_day;    /* 1 - 31 */
+            uint16_t cal_year;
         };
     """
 
