@@ -64,25 +64,25 @@ HAL_StatusTypeDef mpu6050_init(void){
 
     // sleep mode
     if(imu_bus_write(DEVICE_ADDRESS, REG_USR_CTRL, 0) == HAL_OK){
-        printf("Exiting sleep mode\n");
+        printf("Exiting sleep mode\r\n");
     } else{
-        printf("Failed to exit sleep mode\n");
+        printf("Failed to exit sleep mode\r\n");
         return HAL_ERROR;
     }
 
     // accelerometer init
     if(imu_bus_write(DEVICE_ADDRESS, REG_CONFIG_ACC, CHOSEN_ACC) == HAL_OK){
-        printf("Configuring accelerometer\n");
+        printf("Configuring accelerometer\r\n");
     } else{
-        printf("Accelerometer is not ready, check cables\n");
+        printf("Accelerometer is not ready, check cables\r\n");
         return HAL_ERROR;
     }
 
     // gyroscope init
     if(imu_bus_write(DEVICE_ADDRESS, REG_CONFIG_GYRO, CHOSEN_GYRO) == HAL_OK){
-        printf("Configuring gyro\n");
+        printf("Configuring gyro\r\n");
     } else{
-        printf("Gyro is not ready, check cables\n");
+        printf("Gyro is not ready, check cables\r\n");
         return HAL_ERROR;
     }
 

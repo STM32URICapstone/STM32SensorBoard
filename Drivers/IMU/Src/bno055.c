@@ -59,15 +59,15 @@ static HAL_StatusTypeDef bno055_wait_ready(void){
 HAL_StatusTypeDef bno055_init(void){
 
     if(bno055_wait_ready() == HAL_OK){
-        printf("Device is ready\n");
+        printf("Device is ready\r\n");
     } else{
-        printf("The device is not ready, check cables\n");
+        printf("The device is not ready, check cables\r\n");
         return HAL_ERROR;
     }
 
     // config mode, required before changing settings
     if(bno055_write_reg(REG_OPR_MODE, MODE_CONFIG) != HAL_OK){
-        printf("Failed to enter config mode\n");
+        printf("Failed to enter config mode\r\n");
         return HAL_ERROR;
     }
     HAL_Delay(25);
@@ -77,12 +77,12 @@ HAL_StatusTypeDef bno055_init(void){
     bno055_write_reg(REG_SYS_TRIGGER, SYS_RESET); // may NACK as it resets, ignore
     HAL_Delay(700);
     if(bno055_wait_ready() != HAL_OK){
-        printf("Device did not come back after reset\n");
+        printf("Device did not come back after reset\r\n");
         return HAL_ERROR;
     }
 
     if(bno055_write_reg(REG_PWR_MODE, PWR_NORMAL) != HAL_OK){
-        printf("Failed to set power mode\n");
+        printf("Failed to set power mode\r\n");
         return HAL_ERROR;
     }
     HAL_Delay(10);
@@ -91,13 +91,13 @@ HAL_StatusTypeDef bno055_init(void){
     bno055_write_reg(REG_SYS_TRIGGER, 0x00); // internal oscillator
 
     if(bno055_write_reg(REG_UNIT_SEL, UNITS_DEFAULT) != HAL_OK){
-        printf("Failed to set units\n");
+        printf("Failed to set units\r\n");
         return HAL_ERROR;
     }
 
     // NDOF fusion: raw accel/gyro/mag plus euler angles and quaternion
     if(bno055_write_reg(REG_OPR_MODE, MODE_NDOF) != HAL_OK){
-        printf("Failed to enter NDOF mode\n");
+        printf("Failed to enter NDOF mode\r\n");
         return HAL_ERROR;
     }
     HAL_Delay(20);
@@ -106,11 +106,11 @@ HAL_StatusTypeDef bno055_init(void){
     uint8_t mode = 0xFF;
     bno055_read_reg(REG_OPR_MODE, &mode);
     if((mode & 0x0F) != MODE_NDOF){
-        printf("BNO055 is not in NDOF mode\n");
+        printf("BNO055 is not in NDOF mode\r\n");
         return HAL_ERROR;
     }
 
-    printf("BNO055 configured\n");
+    printf("BNO055 configured\r\n");
     return HAL_OK;
 }
 

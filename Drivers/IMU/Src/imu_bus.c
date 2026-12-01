@@ -66,11 +66,11 @@ static I2C_HandleTypeDef *imu_find_i2c(void){
     I2C_TypeDef *sda_i2c = imu_pin_to_i2c(imu_sda_pins, sizeof(imu_sda_pins) / sizeof(imu_sda_pins[0]), IMU_SDA_GPIO_Port, IMU_SDA_Pin);
 
     if(scl_i2c == NULL || sda_i2c == NULL){
-        printf("IMU_SCL / IMU_SDA labels are not on I2C SCL / SDA pins, check the .ioc\n");
+        printf("IMU_SCL / IMU_SDA labels are not on I2C SCL / SDA pins, check the .ioc\r\n");
         return NULL;
     }
     if(scl_i2c != sda_i2c){
-        printf("IMU_SCL and IMU_SDA are on different I2C peripherals, check the .ioc\n");
+        printf("IMU_SCL and IMU_SDA are on different I2C peripherals, check the .ioc\r\n");
         return NULL;
     }
 
@@ -82,7 +82,7 @@ static I2C_HandleTypeDef *imu_find_i2c(void){
         }
     }
 
-    printf("The I2C on the IMU_SCL / IMU_SDA pins is not enabled in the .ioc\n");
+    printf("The I2C on the IMU_SCL / IMU_SDA pins is not enabled in the .ioc\r\n");
     return NULL;
 }
 

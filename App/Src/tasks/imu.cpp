@@ -36,6 +36,20 @@ static void publish(const IMUData &value) {
     taskEXIT_CRITICAL();
 }
 
+// recover the bus, then probe and initialize whichever IMU is present
+// returns IMU_BNO055, IMU_MPU6050, or IMU_NONE if nothing responded
+static uint32_t reset_get_type() {
+    imu_bus_recover();
+
+    if (bno055_probe() == HAL_OK && bno055_init() == HAL_OK) {
+        return IMU_BNO055;
+    }
+    if (mpu6050_probe() == HAL_OK && mpu6050_init() == HAL_OK) {
+        return IMU_MPU6050;
+    }
+    return IMU_NONE;
+}
+
 void setupImuRxTask() {}
 
 void setupImuTxTask() {}
@@ -54,75 +68,76 @@ void startImuRxTask(void *argument) {
     bno055data bno;
     mpu6050data mpu;
 
+    uint32_t imu_type = IMU_NONE;
+    int fails = 0;
+
     while (true) {
-        uint32_t type = IMU_NONE;
-
-        imu_bus_recover();
-        if (bno055_probe() == HAL_OK && bno055_init() == HAL_OK) {
-            type = IMU_BNO055;
-        } else if (mpu6050_probe() == HAL_OK && mpu6050_init() == HAL_OK) {
-            type = IMU_MPU6050;
-        }
-
-        if (type == IMU_NONE) {
-            vTaskDelay(pdMS_TO_TICKS(IMU_SEARCH_PERIOD_MS));
-            continue;
-        }
-
-        printf("%s connected\r\n", type == IMU_BNO055 ? "BNO055" : "MPU6050");
-
-        data_copy = IMUData{};
-        data_copy.imu_type = type;
-        int fails = 0;
-
-        while (fails < IMU_MAX_READ_FAILS) {
-            bool ok = false;
-
-            if (type == IMU_BNO055) {
-                ok = bno055_read(&bno) == HAL_OK;
-                if (ok) {
-                    data_copy.acc_x = bno.accel_ms2[0];
-                    data_copy.acc_y = bno.accel_ms2[1];
-                    data_copy.acc_z = bno.accel_ms2[2];
-                    data_copy.yaw_vel = bno.gyro_dps[0];
-                    data_copy.pitch_vel = bno.gyro_dps[1];
-                    data_copy.roll_vel = bno.gyro_dps[2];
-                    data_copy.mag_x = bno.mag_uT[0];
-                    data_copy.mag_y = bno.mag_uT[1];
-                    data_copy.mag_z = bno.mag_uT[2];
-                    data_copy.yaw = bno.yaw_deg;
-                    data_copy.pitch = bno.pitch_deg;
-                    data_copy.roll = bno.roll_deg;
-                    data_copy.quat_real = bno.quat_w;
-                    data_copy.quat_i = bno.quat_x;
-                    data_copy.quat_j = bno.quat_y;
-                    data_copy.quat_k = bno.quat_z;
-                }
-            } else {
-                ok = mpu6050_read(&mpu) == HAL_OK;
-                if (ok) {
-                    data_copy.acc_x = mpu.accel_g[0] * GRAVITY;
-                    data_copy.acc_y = mpu.accel_g[1] * GRAVITY;
-                    data_copy.acc_z = mpu.accel_g[2] * GRAVITY;
-                    data_copy.yaw_vel = mpu.gyro_dps[0];
-                    data_copy.pitch_vel = mpu.gyro_dps[1];
-                    data_copy.roll_vel = mpu.gyro_dps[2];
-                    data_copy.temp_c = mpu.temp_c;
-                }
-            }
-
-            if (ok) {
-                fails = 0;
+        // initialize/reinitilize when we have no sensor yet or the current one stopped responding
+        if (imu_type == IMU_NONE || fails >= IMU_MAX_READ_FAILS) {
+            if (imu_type != IMU_NONE) {
+                printf("imu disconnected\r\n");
+                data_copy = IMUData{};
                 publish(data_copy);
-            } else {
-                fails++;
             }
-            vTaskDelay(pdMS_TO_TICKS(IMU_POLL_PERIOD_MS));
+
+            fails = 0;
+            imu_type = reset_get_type();
+
+            if (imu_type == IMU_NONE) {
+                vTaskDelay(pdMS_TO_TICKS(IMU_SEARCH_PERIOD_MS));
+                continue;
+            }
+
+            printf("%s connected\r\n", imu_type == IMU_BNO055 ? "BNO055" : "MPU6050");
+
+            data_copy = IMUData{};
+            data_copy.imu_type = imu_type;
         }
 
-        printf("imu disconnected\r\n");
-        data_copy = IMUData{};
-        publish(data_copy);
+        // Read sensors
+        bool ok = false;
+
+        if (imu_type == IMU_BNO055) {
+            ok = bno055_read(&bno) == HAL_OK;
+            if (ok) {
+                data_copy.acc_x = bno.accel_ms2[0];
+                data_copy.acc_y = bno.accel_ms2[1];
+                data_copy.acc_z = bno.accel_ms2[2];
+                data_copy.yaw_vel = bno.gyro_dps[0];
+                data_copy.pitch_vel = bno.gyro_dps[1];
+                data_copy.roll_vel = bno.gyro_dps[2];
+                data_copy.mag_x = bno.mag_uT[0];
+                data_copy.mag_y = bno.mag_uT[1];
+                data_copy.mag_z = bno.mag_uT[2];
+                data_copy.yaw = bno.yaw_deg;
+                data_copy.pitch = bno.pitch_deg;
+                data_copy.roll = bno.roll_deg;
+                data_copy.quat_real = bno.quat_w;
+                data_copy.quat_i = bno.quat_x;
+                data_copy.quat_j = bno.quat_y;
+                data_copy.quat_k = bno.quat_z;
+            }
+        } else {
+            ok = mpu6050_read(&mpu) == HAL_OK;
+            if (ok) {
+                data_copy.acc_x = mpu.accel_g[0] * GRAVITY;
+                data_copy.acc_y = mpu.accel_g[1] * GRAVITY;
+                data_copy.acc_z = mpu.accel_g[2] * GRAVITY;
+                data_copy.yaw_vel = mpu.gyro_dps[0];
+                data_copy.pitch_vel = mpu.gyro_dps[1];
+                data_copy.roll_vel = mpu.gyro_dps[2];
+                data_copy.temp_c = mpu.temp_c;
+            }
+        }
+
+        if (ok) {
+            fails = 0;
+            publish(data_copy);
+        } else {
+            fails++;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(IMU_POLL_PERIOD_MS));
     }
 }
 
