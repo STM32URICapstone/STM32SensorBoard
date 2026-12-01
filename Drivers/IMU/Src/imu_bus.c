@@ -108,7 +108,7 @@ void imu_bus_recover(void){
     HAL_GPIO_Init(IMU_SCL_PORT, &gpio);
     gpio.Pin = IMU_SDA_Pin;
     HAL_GPIO_Init(IMU_SDA_PORT, &gpio);
-    HAL_Delay(1);
+    vTaskDelay(pdMS_TO_TICKS(1));
 
     // clock out up to 9 pulses until the slave releases SDA
     for(int i = 0; i < 9; i++){
@@ -116,20 +116,20 @@ void imu_bus_recover(void){
             break;
         }
         HAL_GPIO_WritePin(IMU_SCL_PORT, IMU_SCL_Pin, GPIO_PIN_RESET);
-        HAL_Delay(1);
+        vTaskDelay(pdMS_TO_TICKS(1));
         HAL_GPIO_WritePin(IMU_SCL_PORT, IMU_SCL_Pin, GPIO_PIN_SET);
-        HAL_Delay(1);
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
 
     // generate a STOP condition
     HAL_GPIO_WritePin(IMU_SCL_PORT, IMU_SCL_Pin, GPIO_PIN_RESET);
-    HAL_Delay(1);
+    vTaskDelay(pdMS_TO_TICKS(1));
     HAL_GPIO_WritePin(IMU_SDA_PORT, IMU_SDA_Pin, GPIO_PIN_RESET);
-    HAL_Delay(1);
+    vTaskDelay(pdMS_TO_TICKS(1));
     HAL_GPIO_WritePin(IMU_SCL_PORT, IMU_SCL_Pin, GPIO_PIN_SET);
-    HAL_Delay(1);
+    vTaskDelay(pdMS_TO_TICKS(1));
     HAL_GPIO_WritePin(IMU_SDA_PORT, IMU_SDA_Pin, GPIO_PIN_SET);
-    HAL_Delay(1);
+    vTaskDelay(pdMS_TO_TICKS(1));
 
     HAL_I2C_Init(&IMU_I2C);
 }

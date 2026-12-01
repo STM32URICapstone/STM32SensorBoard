@@ -1,5 +1,6 @@
 #include "bno055.h"
 #include "imu_bus.h"
+#include "projdefs.h"
 #include <stdio.h>
 
 // COM3 low = 0x28, COM3 high = 0x29
@@ -51,7 +52,7 @@ static HAL_StatusTypeDef bno055_wait_ready(void){
         if(bno055_probe() == HAL_OK){
             return HAL_OK;
         }
-        HAL_Delay(50);
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
     return HAL_ERROR;
 }
@@ -70,12 +71,12 @@ HAL_StatusTypeDef bno055_init(void){
         printf("Failed to enter config mode\r\n");
         return HAL_ERROR;
     }
-    HAL_Delay(25);
+    vTaskDelay(pdMS_TO_TICKS(25));
 
     // reset so we start from a known state, then wait for it to boot again
     // (CHIP_ID can answer before the ~650 ms boot + self-test has finished, so wait it out)
     bno055_write_reg(REG_SYS_TRIGGER, SYS_RESET); // may NACK as it resets, ignore
-    HAL_Delay(700);
+    vTaskDelay(pdMS_TO_TICKS(700));
     if(bno055_wait_ready() != HAL_OK){
         printf("Device did not come back after reset\r\n");
         return HAL_ERROR;
@@ -85,7 +86,8 @@ HAL_StatusTypeDef bno055_init(void){
         printf("Failed to set power mode\r\n");
         return HAL_ERROR;
     }
-    HAL_Delay(10);
+    
+    vTaskDelay(pdMS_TO_TICKS(10));
 
     bno055_write_reg(REG_PAGE_ID, 0);
     bno055_write_reg(REG_SYS_TRIGGER, 0x00); // internal oscillator
@@ -100,7 +102,8 @@ HAL_StatusTypeDef bno055_init(void){
         printf("Failed to enter NDOF mode\r\n");
         return HAL_ERROR;
     }
-    HAL_Delay(20);
+
+    vTaskDelay(pdMS_TO_TICKS(20));
 
     // confirm the mode switch actually took
     uint8_t mode = 0xFF;
