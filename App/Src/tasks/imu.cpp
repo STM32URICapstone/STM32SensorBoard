@@ -22,11 +22,12 @@ constexpr uint32_t IMU_PRINT_PERIOD_MS = 100;     // print attitude at 10 Hz
 constexpr int IMU_MAX_PACKETS_PER_POLL = 8;       // bound the drain loop so we always yield
 constexpr uint32_t IMU_POLL_PERIOD_MS = 10;       // BNO055 fusion output is 100 Hz
 constexpr uint32_t IMU_SEARCH_PERIOD_MS = 500;    // how often to look for a sensor
-constexpr int IMU_MAX_READ_FAILS = 5;             // failed reads in a row before we call it unplugged
-constexpr float GRAVITY = 9.80665f;               // m/s^2 per g
-// constexpr uint32_t IMU_TASK_STACK_WORDS = 1024;   // 4 KB: printf with floats is stack-hungry, program will stall
+constexpr int IMU_MAX_READ_FAILS = 5; // failed reads in a row before we call it unplugged
+constexpr float GRAVITY = 9.80665f;   // m/s^2 per g
+// constexpr uint32_t IMU_TASK_STACK_WORDS = 1024;   // 4 KB: printf with floats is stack-hungry,
+// program will stall
 
-constexpr int serialized_buffer_size = JetsonSerializer<IMUData>::buffer_size;
+constexpr size_t serialized_buffer_size = serializer::FRAME_SIZE + sizeof(IMUData);
 static uint8_t serialized[serialized_buffer_size];
 static IMUData data;
 
@@ -55,10 +56,6 @@ void setupImuRxTask() {}
 void setupImuTxTask() {}
 
 void startImuRxTask(void *argument) {
-    // if (HAL_GPIO_ReadPin(USER_Btn_GPIO_Port, USER_Btn_Pin) == GPIO_PIN_SET) {
-    //     BNO080_Calibration();
-    // }
-
     while (imu_bus_init() != HAL_OK) {
         printf("imu bus init failed, retrying in 500 ms\r\n");
         vTaskDelay(pdMS_TO_TICKS(500));
@@ -142,7 +139,7 @@ void startImuRxTask(void *argument) {
 }
 
 void startImuTxTask(void *argument) {
-    JetsonSerializer<IMUData> serializer;
+    serializer::JetsonMessageSerializer serializer{.sensor_id = IMU, .data_size = sizeof(IMUData)};
 
     auto last_print_ms = xTaskGetTickCount() * (1000 / configTICK_RATE_HZ);
     auto data_copy = data;
@@ -151,7 +148,7 @@ void startImuTxTask(void *argument) {
         data_copy = data;
         taskEXIT_CRITICAL();
 
-        serializer.serialize(data_copy, {serialized, serialized_buffer_size});
+        serializer.serialize(&data_copy, {serialized, serialized_buffer_size});
         uart_wrapper_enqueue_tx(&huart5, serialized, serialized_buffer_size);
 
         auto now = xTaskGetTickCount() * (1000 / configTICK_RATE_HZ);

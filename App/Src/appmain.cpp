@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "crc_wrapper.h"
 #include "message_serializer.h"
 #include "tasks/debug_print.h"
 #include "tasks/gps_rx.h"
@@ -13,12 +14,13 @@
 extern UART_HandleTypeDef huart4; // debug
 extern UART_HandleTypeDef huart5; // jetson
 extern UART_HandleTypeDef huart7; // gps
-void AppSetup() {  
-    // setupGpsRxTask();
-    // xTaskCreate(startGpsRxTask, "gps uart passthrough", 128, NULL, tskIDLE_PRIORITY + 1, NULL);
+
+void AppSetup() {
+    setupGpsRxTask();
+    xTaskCreate(startGpsRxTask, "gps uart passthrough", 512, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     setupDebugPrintTask();
-    xTaskCreate(startDebugPrintTask, "debug print", 128, NULL, tskIDLE_PRIORITY + 1, NULL);
+    xTaskCreate(startDebugPrintTask, "debug print", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     setupJetsonTxTask();
     xTaskCreate(
@@ -27,21 +29,14 @@ void AppSetup() {
 
     setupImuRxTask();
     xTaskCreate(startImuRxTask, "imu sensor rx task", 1024, NULL, tskIDLE_PRIORITY + 2, NULL);
-    
-    setupImuTxTask();
-    xTaskCreate(startImuTxTask, "imu sensor tx task", 1024, NULL, tskIDLE_PRIORITY + 2, NULL);
 
-    // if (xTaskCreate(imuTask, "imu", IMU_TASK_STACK_WORDS, NULL, tskIDLE_PRIORITY + 2, NULL) !=
-    //     pdPASS) {
-    //     // Not enough FreeRTOS heap (configTOTAL_HEAP_SIZE) - show it on the red LED
-    //     HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
-    // }
+    crc::init();
 }
 
 void StartAppMainTask(void *argument) {
     char greeting[] = "\r\nHello! Program beginning...\r\n";
     auto &huart_debug = huart4;
-    
+
     uart_wrapper_enqueue_tx(&huart_debug, reinterpret_cast<uint8_t *>(greeting), strlen(greeting));
     while (true) {
         HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
