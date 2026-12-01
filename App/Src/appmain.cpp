@@ -26,7 +26,7 @@ void AppSetup() {
     );
 
     setupImuRxTask();
-    xTaskCreate(startImuRxTask, "imu sensor rx task", 128, NULL, tskIDLE_PRIORITY + 2, NULL);
+    xTaskCreate(startImuRxTask, "imu sensor rx task", 1024, NULL, tskIDLE_PRIORITY + 2, NULL);
     
     setupImuTxTask();
     xTaskCreate(startImuTxTask, "imu sensor tx task", 1024, NULL, tskIDLE_PRIORITY + 2, NULL);
@@ -39,10 +39,10 @@ void AppSetup() {
 }
 
 void StartAppMainTask(void *argument) {
-    char hello[] = "\r\nHello World!\r\n";
+    char greeting[] = "\r\nHello! Program beginning...\r\n";
     auto &huart_debug = huart4;
     
-    uart_wrapper_enqueue_tx(&huart_debug, reinterpret_cast<uint8_t *>(hello), strlen(hello));
+    uart_wrapper_enqueue_tx(&huart_debug, reinterpret_cast<uint8_t *>(greeting), strlen(greeting));
     while (true) {
         HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
         vTaskDelay(pdMS_TO_TICKS(500));
